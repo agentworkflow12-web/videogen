@@ -11,6 +11,10 @@ Duniya ki har zuban likh sakte hain. Urdu Nastaliq theek se shape hoti hai
 sab. Har zuban ke liye usi zuban ki native voice use hoti hai, English accent
 nahi.
 
+![Title card](docs/screenshot-title.png)
+
+![Narration scene](docs/screenshot-scene.png)
+
 ---
 
 ## Aik nazar mein
