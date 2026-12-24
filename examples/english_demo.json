@@ -1,0 +1,13 @@
+{
+  "title": "Built Without a Cloud",
+  "theme": "ocean",
+  "lang": "en",
+  "music": "epic",
+  "scenes": [
+    { "kind": "title", "text": "Built Without a Cloud", "sfx": ["riser"] },
+    { "text": "This entire video was rendered on a laptop.", "sfx": ["whoosh"] },
+    { "text": "No cloud GPU. No subscription. No API key." },
+    { "text": "Just a script, a renderer, and sound synthesised from maths.", "sfx": ["chime"] },
+    { "kind": "outro", "text": "Thank you." }
+  ]
+}

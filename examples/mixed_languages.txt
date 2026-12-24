@@ -1,0 +1,11 @@
+# title: One Script, Many Tongues
+# theme: royal
+
+[title] One Script, Many Tongues
+[scene] یہ اردو ہے۔
+[scene] यह हिंदी है।
+[scene] This is English.
+[scene] これは日本語です。
+[scene] Это русский.
+[scene] مرکب: یہ اردو اور English ساتھ ساتھ۔
+[outro] ختم

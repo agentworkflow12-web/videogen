@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "videogen"
+version = "0.1.0"
+description = "Script se HD video: narration, sound effects aur music, bilkul offline. Koi API key nahi."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Shamas Ali" }]
+keywords = ["video", "generator", "offline", "tts", "urdu", "multilingual"]
+dependencies = [
+    "Pillow>=10.1",
+    "numpy>=1.24",
+    "edge-tts>=6.1.9",
+    "imageio-ffmpeg>=0.4.9",
+    "arabic-reshaper>=3.0.0",
+    "python-bidi>=0.4.2",
+]
+
+[project.scripts]
+videogen = "videogen.cli:main"
+
+[project.optional-dependencies]
+dev = ["pyinstaller>=6.3", "pytest>=7.4"]
+
+[tool.setuptools]
+packages = ["videogen"]
+
+[tool.setuptools.package-data]
+videogen = ["fonts/*.ttf", "fonts/*.otf", "fonts/*.ttc"]

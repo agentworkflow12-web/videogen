@@ -1,0 +1,81 @@
+name: Build executables
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows
+            artifact: videogen-windows
+          - os: ubuntu-latest
+            label: Linux
+            artifact: videogen-linux
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Download fonts
+        run: python tools/fetch_fonts.py --all
+
+      - name: Smoke test (imports + audio synth)
+        run: |
+          python -c "import videogen; print('videogen', videogen.__version__)"
+          python -c "from videogen import audio as A; import numpy as np; x=A.make_music(3,'soft'); print('music samples', x.shape)"
+
+      - name: Build
+        run: pyinstaller videogen.spec --noconfirm --log-level WARN
+
+      - name: Verify binary
+        shell: bash
+        run: |
+          if [ "${{ matrix.os }}" = "windows-latest" ]; then BIN=dist/videogen/videogen.exe; else BIN=dist/videogen/videogen; fi
+          "$BIN" doctor
+          "$BIN" themes
+
+      - name: Zip
+        shell: bash
+        run: |
+          cd dist
+          if [ "${{ matrix.os }}" = "windows-latest" ]; then
+            7z a -tzip ../videogen-windows.zip videogen > /dev/null
+          else
+            zip -qr ../videogen-linux.zip videogen
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: videogen-*.zip
+          retention-days: 30
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: videogen-*.zip
+          generate_release_notes: true

@@ -1,0 +1,19 @@
+# title: Meri Pehli Movie
+# theme: midnight
+# lang: ur
+# music: soft
+
+[title] میری پہلی مووی
+[sfx: riser]
+
+[scene] آج میں آپ کو ایک نئی چیز دکھاتا ہوں۔
+[sfx: whoosh]
+
+[scene] یہ ویڈیو مکمل طور پر آپ کے کمپیوٹر پر بنی ہے۔
+[scene] کوئی انٹرنیٹ، کوئی سبسکرپشن، کوئی اے پی آئی کی نہیں۔
+[sfx: chime]
+
+[scene] بس ایک سکرپٹ لکھیں، اور ویڈیو خود بن جاتی ہے۔
+[pause: 0.6]
+
+[outro] شکریہ
