@@ -118,3 +118,21 @@ jobs:
             dist/videogen-windows.zip
             dist/videogen-linux.zip
           generate_release_notes: true
+
+      # Runs after the artifact and release are already published, so a broken
+      # build is visible in CI without ever costing the download.
+      - name: Assert the packaged exe really renders
+        shell: bash
+        run: |
+          if [ ! -f ci_test.mp4 ]; then
+            echo "::error::packaged binary did not produce ci_test.mp4"
+            exit 1
+          fi
+          python -c "
+          import os, sys
+          n = os.path.getsize('ci_test.mp4')
+          print('ci_test.mp4', round(n/1024, 1), 'KB')
+          if n < 20000:
+              print('::error::render output too small'); sys.exit(1)
+          "
+          echo "packaged binary renders video correctly"

@@ -26,15 +26,35 @@ BANNER = r"""
 """
 
 
+def _safe_stdio() -> None:
+    """Windows consoles default to cp1252, which cannot encode Urdu or box
+    glyphs.  Without this, printing a title or a progress bar raises
+    UnicodeEncodeError and kills the run."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
+
+def _safe(text: str) -> str:
+    """Printable on any console encoding."""
+    return str(text).encode("ascii", "replace").decode("ascii")
+
+
 def _bar(msg: str, pct: float) -> None:
     pct = max(0.0, min(1.0, pct))
     width = 28
     filled = int(width * pct)
-    bar = "█" * filled + "░" * (width - filled)
-    sys.stdout.write(f"\r  [{bar}] {pct * 100:5.1f}%  {msg[:52]:<52}")
-    sys.stdout.flush()
-    if pct >= 0.999:
-        sys.stdout.write("\n")
+    bar = "#" * filled + "-" * (width - filled)
+    msg = msg.encode("ascii", "replace").decode("ascii")
+    try:
+        sys.stdout.write(f"\r  [{bar}] {pct * 100:5.1f}%  {msg[:52]:<52}")
+        sys.stdout.flush()
+        if pct >= 0.999:
+            sys.stdout.write("\n")
+    except UnicodeEncodeError:
+        pass
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -110,7 +130,7 @@ def _cmd_build(args) -> int:
         keep_temp=args.keep_temp,
     )
 
-    print(f"  Title    : {proj.title}")
+    print(f"  Title    : {_safe(proj.title)}")
     print(f"  Scenes   : {len(proj.scenes)}")
     print(f"  Output   : {args.out}")
     print(f"  Backend  : {args.backend}")
@@ -128,7 +148,7 @@ def _cmd_build(args) -> int:
     mb = res.path.stat().st_size / (1024 * 1024) if res.path.exists() else 0
     mins, secs = divmod(int(res.duration), 60)
     print()
-    print(f"  ✓ Tayyar: {res.path}")
+    print(f"  OK  Tayyar: {res.path}")
     print(f"    Length : {mins}m {secs}s")
     print(f"    Scenes : {res.scenes}   Frames: {res.frames}")
     print(f"    Voice  : {res.backend}   Zuban: {', '.join(res.languages)}")
@@ -221,6 +241,7 @@ def _cmd_gui(args) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    _safe_stdio()
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv:
         argv = ["gui"]
