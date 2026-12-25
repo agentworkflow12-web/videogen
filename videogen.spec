@@ -1,10 +1,10 @@
 # -*- mode: python ; coding: utf-8 -*-
 """PyInstaller spec.
 
-Builds two programs into ``dist/videogen/``:
+One executable, ``videogen``:
 
-* ``videogen``   - console binary for scripts and terminals
-* ``VideoGen``   - windowed binary, double-click to open the GUI
+* ``videogen build script.txt -o movie.mp4``   - command line
+* double click it                              - opens the GUI window
 
 Run:  pyinstaller videogen.spec --noconfirm
 """
@@ -14,7 +14,6 @@ from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 ROOT = Path(SPECPATH)
 
-# --- shared payload -------------------------------------------------------
 datas = []
 for pkg in ("imageio_ffmpeg", "edge_tts", "certifi"):
     try:
@@ -35,49 +34,36 @@ for pkg in ("edge_tts", "aiohttp", "certifi"):
     except Exception:
         pass
 
-EXCLUDES = ["matplotlib", "scipy", "pandas", "pytest", "IPython", "notebook",
-            "PyQt5", "PyQt6", "PySide2", "PySide6", "wx"]
+a = Analysis(
+    ["entry_cli.py"],
+    pathex=[str(ROOT)],
+    binaries=[],
+    datas=datas,
+    hiddenimports=hidden,
+    hookspath=[],
+    runtime_hooks=[],
+    excludes=["matplotlib", "scipy", "pandas", "pytest", "IPython", "notebook",
+              "PyQt5", "PyQt6", "PySide2", "PySide6", "wx"],
+    noarchive=False,
+)
 
+pyz = PYZ(a.pure)
 
-def analyse(script: str) -> Analysis:
-    return Analysis(
-        [script],
-        pathex=[str(ROOT)],
-        binaries=[],
-        datas=list(datas),
-        hiddenimports=list(hidden),
-        hookspath=[],
-        runtime_hooks=[],
-        excludes=EXCLUDES,
-        noarchive=False,
-    )
-
-
-a_cli = analyse("entry_cli.py")
-a_gui = analyse("entry_gui.py")
-
-pyz_cli = PYZ(a_cli.pure)
-pyz_gui = PYZ(a_gui.pure)
-
-exe_cli = EXE(
-    pyz_cli, a_cli.scripts, [],
+exe = EXE(
+    pyz, a.scripts, [],
     exclude_binaries=True,
     name="videogen",
-    debug=False, bootloader_ignore_signals=False, strip=False, upx=True,
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=False,
     console=True,
 )
 
-exe_gui = EXE(
-    pyz_gui, a_gui.scripts, [],
-    exclude_binaries=True,
-    name="VideoGen",
-    debug=False, bootloader_ignore_signals=False, strip=False, upx=True,
-    console=False,
-)
-
 coll = COLLECT(
-    exe_cli, a_cli.binaries, a_cli.datas,
-    exe_gui, a_gui.binaries, a_gui.datas,
-    strip=False, upx=True, upx_exclude=[],
+    exe, a.binaries, a.datas,
+    strip=False,
+    upx=False,
+    upx_exclude=[],
     name="videogen",
 )
