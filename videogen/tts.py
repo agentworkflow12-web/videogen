@@ -172,33 +172,58 @@ def _edge_say(text: str, out: Path, voice: str, rate: str, pitch: str) -> None:
 # backend: Windows SAPI (offline)
 # ---------------------------------------------------------------------------
 def _sapi_say(text: str, out: Path, voice: str | None) -> None:
+    """Windows offline voice.
+
+    Text goes through a temp file, not stdin, and the child gets a hard
+    timeout: capturing pipes from PowerShell can deadlock on Windows because
+    a surviving grandchild keeps the pipe open after the parent is killed.
+    """
+    from .encode import no_window
+    script = out.with_suffix(".ps1")
+    src = out.with_suffix(".txt")
+    src.write_text(text, encoding="utf-8")
     ps = (
         "Add-Type -AssemblyName System.Speech;"
         "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer;"
         + (f"$s.SelectVoice('{voice}');" if voice else "")
-        + f"$s.SetOutputToWaveFile('{out}');"
-        f"$s.Speak([Console]::In.ReadToEnd());$s.Dispose()"
+        + f"$t = Get-Content -Raw -Encoding UTF8 '{src}';"
+        f"$s.SetOutputToWaveFile('{out}');"
+        "$s.Speak($t);$s.Dispose()"
     )
-    from .encode import no_window
-    subprocess.run(["powershell", "-NoProfile", "-Command", ps],
-                   input=text, text=True, check=True,
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **no_window())
+    script.write_text(ps, encoding="utf-8-sig")
+    try:
+        subprocess.run(["powershell", "-NoProfile", "-NonInteractive",
+                        "-ExecutionPolicy", "Bypass", "-File", str(script)],
+                       check=True, timeout=120,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **no_window())
+    finally:
+        script.unlink(missing_ok=True)
+        src.unlink(missing_ok=True)
 
 
 def sapi_voices() -> list[str]:
     if not sys.platform.startswith("win"):
         return []
+    import tempfile
     from .encode import no_window
+    tmp = Path(tempfile.mkdtemp(prefix="vg_sapi_")) / "voices.txt"
+    ps = (
+        "Add-Type -AssemblyName System.Speech;"
+        "(New-Object System.Speech.Synthesis.SpeechSynthesizer).GetInstalledVoices()"
+        f"|%{{$_.VoiceInfo.Name}} | Set-Content -Encoding UTF8 '{tmp}'"
+    )
     try:
-        r = subprocess.run(
-            ["powershell", "-NoProfile", "-Command",
-             "Add-Type -AssemblyName System.Speech;"
-             "(New-Object System.Speech.Synthesis.SpeechSynthesizer).GetInstalledVoices()"
-             "|%{$_.VoiceInfo.Name}"],
-            capture_output=True, text=True, timeout=20, **no_window())
-        return [l.strip() for l in r.stdout.splitlines() if l.strip()]
+        subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
+                       timeout=45, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, **no_window())
+        if tmp.is_file():
+            return [l.strip() for l in tmp.read_text(encoding="utf-8", errors="replace").splitlines()
+                    if l.strip()]
+        return []
     except (OSError, subprocess.SubprocessError):
         return []
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 # ---------------------------------------------------------------------------

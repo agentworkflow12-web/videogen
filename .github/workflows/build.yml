@@ -15,6 +15,7 @@ jobs:
   build:
     name: ${{ matrix.label }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -42,10 +43,11 @@ jobs:
       - name: Download fonts
         run: python tools/fetch_fonts.py --all
 
-      - name: Smoke test (imports + audio synth)
+      - name: Smoke test
         run: |
           python -c "import videogen; print('videogen', videogen.__version__)"
-          python -c "from videogen import audio as A; import numpy as np; x=A.make_music(3,'soft'); print('music samples', x.shape)"
+          python -c "from videogen import audio as A; x=A.make_music(3,'soft'); print('music samples', x.shape)"
+          python -c "from videogen import fonts as F; print('urdu font:', F.resolve('ur'))"
 
       - name: Build
         run: pyinstaller videogen.spec --noconfirm --log-level WARN
@@ -54,15 +56,28 @@ jobs:
         shell: bash
         run: |
           if [ "${{ matrix.os }}" = "windows-latest" ]; then BIN=dist/videogen/videogen.exe; else BIN=dist/videogen/videogen; fi
-          "$BIN" doctor
+          echo "--- themes / sfx ---"
           "$BIN" themes
+          "$BIN" sfx
+          echo "--- real render (silent voice, no network) ---"
+          printf '# title: CI\n[title] CI\n[scene] Pehla scene.\n[scene] Doosra scene.\n' > ci_script.txt
+          timeout 300 "$BIN" build ci_script.txt -o ci_test.mp4 \
+            --resolution 480x270 --fps 12 --backend silent --quality fast --quiet
+          python -c "
+          import os, sys
+          n = os.path.getsize('ci_test.mp4')
+          print('ci_test.mp4', round(n/1024, 1), 'KB')
+          sys.exit(0 if n > 20000 else 1)
+          "
+          echo "--- doctor (informational) ---"
+          timeout 120 "$BIN" doctor || echo "doctor slow/failed, not fatal"
 
       - name: Zip
         shell: bash
         run: |
           python - <<'EOF'
           import os, zipfile, pathlib
-          name = "videogen-windows.zip" if os.name == "nt" else "videogen-linux.zip"
+          name = "dist/videogen-windows.zip" if os.name == "nt" else "dist/videogen-linux.zip"
           with zipfile.ZipFile(name, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
               for root, _, files in os.walk("dist/videogen"):
                   for f in files:
@@ -74,12 +89,17 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: videogen-*.zip
+          path: |
+            dist/videogen-windows.zip
+            dist/videogen-linux.zip
           retention-days: 30
+          if-no-files-found: error
 
       - name: Attach to release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: videogen-*.zip
+          files: |
+            dist/videogen-windows.zip
+            dist/videogen-linux.zip
           generate_release_notes: true

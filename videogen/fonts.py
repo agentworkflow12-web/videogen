@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import time
 from functools import lru_cache
 from pathlib import Path
 
@@ -123,16 +124,43 @@ def _search_dirs() -> list[Path]:
     return [d for d in dirs if d and d.is_dir()]
 
 
+MAX_FONT_DEPTH = 3
+FONT_SCAN_BUDGET = 8.0          # seconds
+
+
 @lru_cache(maxsize=1)
 def _index() -> list[tuple[str, Path]]:
-    """[(normalised_stem, path)] for every font file we can see."""
+    """[(normalised_stem, path)] for every font file we can see.
+
+    Uses ``os.walk`` with ``followlinks=False`` and a depth cap.  A plain
+    ``rglob`` can loop forever on Windows, where the font folders contain
+    junctions, and it made ``videogen doctor`` hang on CI machines.
+    """
     out: list[tuple[str, Path]] = []
+    seen: set[str] = set()
+    started = time.monotonic()
+
     for root in _search_dirs():
+        if time.monotonic() - started > FONT_SCAN_BUDGET:
+            break
         try:
-            for p in root.rglob("*"):
-                if p.suffix.lower() in FONT_EXTS and p.is_file():
-                    out.append((p.stem.lower().replace(" ", "").replace("-", ""), p))
-        except (PermissionError, OSError):
+            for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+                depth = len(Path(dirpath).relative_to(root).parts)
+                if depth >= MAX_FONT_DEPTH:
+                    dirnames[:] = []
+                # never descend into anything that is a link or a junction
+                dirnames[:] = [d for d in dirnames if not os.path.islink(os.path.join(dirpath, d))]
+                for name in filenames:
+                    if Path(name).suffix.lower() in FONT_EXTS:
+                        full = Path(dirpath) / name
+                        key = str(full).lower()
+                        if key in seen:
+                            continue
+                        seen.add(key)
+                        out.append((_norm(Path(name).stem), full))
+                if time.monotonic() - started > FONT_SCAN_BUDGET:
+                    break
+        except (PermissionError, OSError, ValueError):
             continue
     return out
 

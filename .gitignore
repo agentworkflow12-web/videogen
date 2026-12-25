@@ -18,3 +18,8 @@ venv/
 assets/fonts/*.ttf
 assets/fonts/*.otf
 assets/fonts/*.ttc
+
+# packaging leftovers
+videogen-repo.zip
+ci_script.txt
+ci_test.mp4
