@@ -60,12 +60,16 @@ jobs:
       - name: Zip
         shell: bash
         run: |
-          cd dist
-          if [ "${{ matrix.os }}" = "windows-latest" ]; then
-            7z a -tzip ../videogen-windows.zip videogen > /dev/null
-          else
-            zip -qr ../videogen-linux.zip videogen
-          fi
+          python - <<'EOF'
+          import os, zipfile, pathlib
+          name = "videogen-windows.zip" if os.name == "nt" else "videogen-linux.zip"
+          with zipfile.ZipFile(name, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+              for root, _, files in os.walk("dist/videogen"):
+                  for f in files:
+                      p = pathlib.Path(root) / f
+                      z.write(p, p.relative_to("dist"))
+          print(name, round(os.path.getsize(name) / 1e6, 1), "MB")
+          EOF
 
       - uses: actions/upload-artifact@v4
         with:
